@@ -1,220 +1,241 @@
-# IT Support Ticket Management System
+# 🎫 IT Support Ticket Management System
 
-A containerized IT Support Ticket Management System built with **Python
-Flask, PostgreSQL, Nginx, and Docker Compose**.
+<p align="center">
+  <strong>A hands-on Docker and DevOps project</strong><br>
+  A simple ticket-management application built with Python, PostgreSQL, Nginx, and Docker Compose.
+</p>
 
-This project demonstrates practical DevOps concepts including
-multi-container orchestration, reverse proxying, load balancing,
-persistent storage, container security, resource management, logging,
-and PostgreSQL backup and recovery.
+<p align="center">
+  <img alt="Docker" src="https://img.shields.io/badge/Docker-Containerized-2496ED?logo=docker&logoColor=white">
+  <img alt="Python" src="https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white">
+  <img alt="Nginx" src="https://img.shields.io/badge/Nginx-Reverse%20Proxy-009639?logo=nginx&logoColor=white">
+</p>
 
-## Architecture
+## 📌 About the Project
 
-``` text
-                    User / Browser
-                          |
-                          v
-                  http://localhost:8070
-                          |
-                          v
-                     Nginx Proxy
-                          |
-                +---------+---------+
-                |                   |
-                v                   v
-           Backend 1            Backend 2
-           Flask API            Flask API
-                |                   |
-                +---------+---------+
-                          |
-                          v
-                     PostgreSQL
-                    Host port 5433
-                          |
-                          v
-                  Persistent Volume
+This project is a small IT support system where users can create and manage support tickets.
+
+For example, an employee can report:
+- A laptop that will not start.
+- An internet connection problem.
+- A software installation request.
+
+The application stores ticket information in a PostgreSQL database. Docker runs the application as separate containers, while Nginx receives browser requests and forwards API requests to the Python backend.
+
+**The main goal:** learn how to build, connect, secure, monitor, and maintain a multi-container application using Docker.
+
+## 🧱 How the Application Works
+
+```text
+        User's Browser
+              |
+              v
+      Nginx (port 8070)
+        /           \
+       v             v
+  Frontend       Python API
+  HTML/CSS/JS    Backend replicas
+                     |
+                     v
+                PostgreSQL
+                     |
+                     v
+              Docker Volume
+             (saved DB data)
 ```
 
-## Technology Stack
+1. You open the application in your browser.
+2. Nginx serves the frontend files.
+3. When the frontend requests ticket data, Nginx forwards that request to the Python API.
+4. The Python API reads or updates ticket information in PostgreSQL.
+5. PostgreSQL stores its data in a Docker named volume, so the data remains when containers are recreated.
 
-  Component                Technology
-  ------------------------ -------------------------
-  Frontend                 HTML, CSS, JavaScript
-  Backend                  Python, Flask, Gunicorn
-  Database                 PostgreSQL 17
-  Reverse proxy            Nginx
-  Containerization         Docker
-  Orchestration            Docker Compose
-  Vulnerability scanning   Trivy
+**Why two backend containers?** Nginx can distribute API requests between two backend replicas. This is called load balancing.
 
-## Project Structure
+## 🛠️ Technologies Used
 
-``` text
+| Technology | What it does in this project |
+|---|---|
+| HTML, CSS, JavaScript | Displays the application in the browser |
+| Python + Flask | Provides the API that handles ticket operations |
+| Gunicorn | Runs the Flask application inside the backend container |
+| PostgreSQL 17 | Stores tickets and technician information |
+| Nginx | Serves the frontend and forwards API requests |
+| Docker | Packages each part of the application into a container |
+| Docker Compose | Starts and connects all containers |
+| Trivy | Scans the backend image for known security vulnerabilities |
+
+## 📁 Project Structure
+
+```text
 it-support-ticket-system/
 ├── backend/
-│   ├── Dockerfile
-│   ├── Dockerfile.single
-│   ├── .dockerignore
-│   ├── app.py
-│   └── requirements.txt
+│   ├── Dockerfile          # Instructions to build the Python image
+│   ├── .dockerignore       # Files excluded from the Docker build
+│   ├── app.py              # Flask API
+│   └── requirements.txt    # Python dependencies
 ├── database/
-│   └── init.sql
+│   └── init.sql            # Creates and seeds the database tables
 ├── frontend/
 │   ├── Dockerfile
 │   ├── index.html
-│   ├── css/style.css
-│   └── js/app.js
+│   ├── css/
+│   │   └── style.css
+│   └── js/
+│       └── app.js
 ├── nginx/
-│   └── nginx.conf
+│   └── nginx.conf          # Nginx reverse-proxy configuration
 ├── scripts/
-│   └── backup-db.sh
-├── screenshots/
-│   ├── 01-application-ui.png
-│   ├── 02-api-response.png
-│   ├── 03-docker-containers.png
-│   ├── 04-load-balancing.png
-│   ├── 05-resource-monitoring.png
-│   ├── 06-security-scan.png
-│   ├── 07-database-backup.png
-│   └── 08-database-restore.png
-├── backups/                 # Ignored by Git
-├── .env                     # Not committed
+│   └── backup-db.sh        # Automated database backup script
+├── screenshots/            # Project screenshots
+├── backups/                # Local backups (not committed to Git)
+├── .env                    # Local database settings (not committed)
 ├── .gitignore
 ├── docker-compose.yml
 └── README.md
 ```
 
-## Application Features
+## ✨ Application Features
 
--   Create, view, update, and delete support tickets.
--   Manage technicians.
--   Store ticket information in PostgreSQL.
--   Serve the frontend through Nginx.
--   Route API requests through Nginx to the backend.
--   Run two backend replicas.
--   Persist database records using a Docker named volume.
+- Create a new support ticket.
+- View the list of tickets.
+- Update ticket details and status.
+- Delete a ticket.
+- View technician information.
+- Store application data in PostgreSQL.
+- Run two backend replicas behind Nginx.
 
-## Application Access
-
-  Service                     Address
-  --------------------------- ------------------------------------
-  Frontend                    http://localhost:8070
-  API health check            http://localhost:8070/api/health
-  Tickets API                 http://localhost:8070/api/tickets
-  Backend instance endpoint   http://localhost:8070/api/instance
-  PostgreSQL                  localhost:5433
-
-The backend listens on its internal container port `5000`; it is not
-published directly to the host. API requests are accessed through Nginx.
-
-## Environment Configuration
-
-Application configuration is stored in the root `.env` file. The
-database settings include:
-
-``` env
-POSTGRES_DB=itsm_db
-POSTGRES_USER=itsm_user
-POSTGRES_PASSWORD=your_secure_password
-```
-
-Use the credentials configured in your local environment. Do not commit
-`.env` or real secrets to Git.
-
-## Run the Application
+## 🚀 Run the Project
 
 ### 1. Clone the repository
 
-``` bash
-git clone <your-repository-url>
-cd it-support-ticket-system
+Run these commands from the directory where you want to keep the project:
+
+```bash
+git clone git@github.com:Mugilshabari/docker-devops-journey.git
+cd docker-devops-journey/projects/it-support-ticket-system
 ```
 
-### 2. Configure environment variables
+### 2. Create the environment file
 
-Create the root `.env` file and provide the database credentials
-required by `docker-compose.yml`.
+Create a file named `.env` in the project root:
+
+```bash
+nano .env
+```
+
+Add your local database settings:
+
+```env
+POSTGRES_DB=itsm_db
+POSTGRES_USER=itsm_user
+POSTGRES_PASSWORD=replace_with_a_strong_password
+```
+
+Save the file. Use your own strong password. **Do not upload `.env` to GitHub.**
 
 ### 3. Build and start the containers
 
-``` bash
+```bash
 docker compose up -d --build --scale backend=2
 ```
 
-### 4. Check container status
+What this command means:
+- `up` starts the application services.
+- `-d` runs them in the background.
+- `--build` builds images before starting.
+- `--scale backend=2` starts two backend containers.
 
-``` bash
+### 4. Check the containers
+
+```bash
 docker compose ps
 ```
 
-### 5. Test the API
+The backend and database should become healthy. The frontend should be running.
 
-``` bash
-curl -s http://localhost:8070/api/health
+### 5. Open the application
+
+| Service | Address |
+|---|---|
+| Web application | http://localhost:8070 |
+| API health check | http://localhost:8070/api/health |
+| Tickets API | http://localhost:8070/api/tickets |
+| Backend instance test | http://localhost:8070/api/instance |
+| PostgreSQL from your host | `localhost:5433` |
+
+The backend uses port `5000` inside the Docker network. It is not exposed directly on your computer; Nginx forwards API requests to it.
+
+### 6. Check the API
+
+```bash
+curl http://localhost:8070/api/health
 ```
 
-Expected response:
+A healthy response looks like this:
 
-``` json
+```json
 {
   "database": "connected",
   "status": "healthy"
 }
 ```
 
-## Docker Networking
+## 🌐 Docker Networking and Load Balancing
 
-Docker Compose creates a bridge network for the application. Containers
-communicate with one another using Compose service names.
+Docker Compose creates a private network for the application containers.
 
-  Service              Container port       Host port
-  ------------------ ---------------- ---------------
-  Nginx / frontend                 80            8070
-  Backend                        5000   Not published
-  PostgreSQL                     5432            5433
+Containers can find each other by their Compose service names. For example, Nginx sends API requests to the `backend` service, and the backend connects to the `db` service.
 
-Nginx proxies API requests to the backend service. The backend service
-has two replicas.
+| Service | Port inside Docker | Port on your computer |
+|---|---:|---:|
+| Frontend / Nginx | 80 | 8070 |
+| Backend | 5000 | Not exposed |
+| PostgreSQL | 5432 | 5433 |
 
-## Persistent Database Storage
+**Load balancing** means distributing requests across more than one backend container. In this project, Nginx forwards API traffic to the two backend replicas.
 
-PostgreSQL data is stored in the existing Docker named volume:
+To see which backend replica responds, open:
 
-``` text
+```text
+http://localhost:8070/api/instance
+```
+
+Refresh or call the endpoint multiple times to observe the responding container hostname.
+
+## 💾 Database Persistence
+
+PostgreSQL stores its data in a Docker named volume:
+
+```text
 it-support-ticket-system_itsm_postgres_data
 ```
 
-Inspect the volume:
+A named volume keeps database files outside the short-lived container. This means recreating the PostgreSQL container does not automatically erase the stored records.
 
-``` bash
+To inspect the volume:
+
+```bash
 docker volume inspect it-support-ticket-system_itsm_postgres_data
 ```
 
-The named volume allows database records to survive container
-recreation.
+> ⚠️ **Important:** Do not run `docker compose down -v` if you want to keep the database data. The `-v` option can remove Compose-managed volumes. Use `docker compose down` when you only want to stop and remove the containers and network.
 
-**Important:** Do not use `docker compose down -v` when you need to
-preserve database data. The `-v` option removes Compose-managed named
-volumes.
+## 🔐 Backend Image Security
 
-## Backend Container Security
+The backend image was improved with several security practices:
 
-The backend image was hardened with the following measures:
+- **Multi-stage build:** separates dependency installation from the final runtime image.
+- **Security package updates:** updates Debian packages in the runtime image.
+- **Non-root user:** runs the application as `appuser` instead of the root user.
+- **Smaller runtime contents:** removes unnecessary Python packaging tools from the final image.
+- **`.dockerignore`:** keeps files such as `.env`, caches, and local virtual environments out of the Docker build context.
+- **Trivy scan:** checks the image for publicly known vulnerabilities.
 
--   Multi-stage Docker build.
--   Debian security package updates.
--   Non-root application user (`appuser`, UID 999).
--   Removal of unnecessary packaging tools from the runtime image.
--   `.dockerignore` to exclude unnecessary build-context files and
-    secrets.
--   Trivy vulnerability scanning.
+### Scan the backend image with Trivy
 
-### Trivy scan
-
-Run a scan for HIGH and CRITICAL vulnerabilities that have available
-fixes:
-
-``` bash
+```bash
 trivy image \
   --scanners vuln \
   --severity HIGH,CRITICAL \
@@ -222,41 +243,40 @@ trivy image \
   it-support-ticket-system-backend
 ```
 
-The final secured backend image scan during this project reported zero
-HIGH and CRITICAL vulnerabilities under this scan configuration.
+In the final scan performed during this project, the image had **zero HIGH and zero CRITICAL findings** with these scan options.
 
-`--ignore-unfixed` filters out vulnerabilities for which no fix is
-available; it does not fix vulnerabilities itself.
+`--ignore-unfixed` hides findings that do not have an available fix. It does not repair vulnerabilities. A scan result can also change when vulnerability databases are updated.
 
-## Resource Management
+## 📊 CPU and Memory Limits
 
-CPU and memory limits are configured for the backend replicas in Docker
-Compose.
+The backend containers have resource limits configured in `docker-compose.yml`.
 
-  Resource        Limit   Reservation
-  ---------- ---------- -------------
-  CPU          0.50 CPU      0.10 CPU
-  Memory        256 MiB        64 MiB
+| Resource | Maximum limit | Reserved amount |
+|---|---:|---:|
+| CPU | 0.5 CPU | 0.1 CPU |
+| Memory | 256 MiB | 64 MiB |
 
-View current resource usage:
+In simple terms:
+- **Limit** is the maximum resource amount the container is allowed to use.
+- **Reservation** is the amount Docker uses when considering the service's expected resource needs.
 
-``` bash
+View live container usage:
+
+```bash
+docker stats
+```
+
+Show a one-time snapshot:
+
+```bash
 docker stats --no-stream
 ```
 
-Inspect the effective limits on a backend container:
+## 📝 Container Logs and Log Rotation
 
-``` bash
-docker inspect it-support-ticket-system-backend-1 \
-  --format 'Memory: {{.HostConfig.Memory}} bytes | Nano CPUs: {{.HostConfig.NanoCpus}}'
-```
+The services use Docker's `json-file` logging driver. Log rotation is configured with:
 
-## Logging and Log Rotation
-
-Docker JSON-file logging is configured for the backend, frontend, and
-database services:
-
-``` yaml
+```yaml
 logging:
   driver: "json-file"
   options:
@@ -264,31 +284,35 @@ logging:
     max-file: "3"
 ```
 
-View service logs:
+This keeps each log file up to 10 MB and retains up to three files per container, helping prevent logs from growing without limit.
 
-``` bash
+View logs:
+
+```bash
 docker compose logs --tail=50 backend
 docker compose logs --tail=50 frontend
 docker compose logs --tail=50 db
 ```
 
-Follow backend logs:
+Follow backend logs continuously:
 
-``` bash
+```bash
 docker compose logs -f backend
 ```
 
-## PostgreSQL Backup and Restore
+Press `Ctrl + C` to stop following the logs.
 
-The project uses PostgreSQL custom-format backups created with
-`pg_dump`. Backup files are stored in the local `backups/` directory,
-which is excluded from Git.
+## 🗄️ PostgreSQL Backup and Restore
 
-### Manual backup
+A **backup** is a separate copy of the database. A **restore** loads that copy into a database so that its data can be recovered or tested.
 
-Create a backup inside the PostgreSQL container:
+Backup files are stored in the local `backups/` folder. This folder is excluded from Git because database backups should not be committed to the source repository.
 
-``` bash
+### Create a manual backup
+
+Create a PostgreSQL custom-format backup inside the database container:
+
+```bash
 docker exec itsm-postgres pg_dump \
   -U itsm_user \
   -d itsm_db \
@@ -296,116 +320,100 @@ docker exec itsm-postgres pg_dump \
   -f /tmp/itsm_backup.dump
 ```
 
-Copy the backup to the host:
+Copy the backup file from the container to your project folder:
 
-``` bash
+```bash
 mkdir -p backups
 
 docker cp itsm-postgres:/tmp/itsm_backup.dump \
   ./backups/itsm_backup.dump
 ```
 
-### Automated backup
+### Run the automated backup script
 
-The backup script is located at:
+The script `scripts/backup-db.sh` performs the backup steps for you.
 
-``` text
-scripts/backup-db.sh
-```
-
-Make it executable and run it:
-
-``` bash
+```bash
 chmod +x scripts/backup-db.sh
 ./scripts/backup-db.sh
 ```
 
 The script:
+1. Checks that the PostgreSQL container is running.
+2. Creates a backup with the current date and time in its filename.
+3. Copies the backup to your computer's `backups/` folder.
+4. Removes the temporary copy from the container.
+5. Checks that the copied backup exists and is not empty.
+6. Keeps the latest seven timestamped `itsm_db_*.dump` backups.
 
-1.  Checks that the PostgreSQL container is running.
-2.  Creates a timestamped custom-format backup.
-3.  Copies the backup from the container to the host.
-4.  Removes the temporary backup file from the container.
-5.  Checks that the host backup exists and is non-empty.
-6.  Retains the latest seven timestamped `itsm_db_*.dump` files.
+Example backup filename:
 
-Example filename:
-
-``` text
+```text
 backups/itsm_db_20261123_230502.dump
 ```
 
-The retention rule applies to timestamped `itsm_db_*.dump` files. The
-original `itsm_backup.dump` does not match that pattern and is not
-removed by the retention block.
+The retention rule applies to timestamped `itsm_db_*.dump` files. It does not remove the separate `itsm_backup.dump` file.
 
-### Inspect a backup archive
+### Inspect a backup file
 
-Use a temporary PostgreSQL utility container and mount the backup
-directory read-only:
+This command lists the contents of the backup. It does not restore data or change the database.
 
-``` bash
+```bash
 docker run --rm \
   -v "$(pwd)/backups:/backups:ro" \
   postgres:17 \
   pg_restore -l /backups/itsm_db_20261123_230502.dump
 ```
 
-This lists the archive contents without restoring or changing a
-database.
+### Test restoring into a separate database
 
-### Restore into a separate test database
+The following steps restore a backup into `itsm_restore_test`. They do **not** overwrite the original `itsm_db` database.
 
-The following procedure restores a host backup into a separate database.
-It does not overwrite the original `itsm_db`.
+Copy the backup into the PostgreSQL container:
 
-First, copy the selected backup into the PostgreSQL container:
-
-``` bash
+```bash
 docker cp backups/itsm_backup.dump \
   itsm-postgres:/tmp/itsm_backup.dump
 ```
 
 Create a separate test database:
 
-``` bash
+```bash
 docker exec itsm-postgres createdb \
   -U itsm_user \
   itsm_restore_test
 ```
 
-Restore the archive:
+Restore the backup into that test database:
 
-``` bash
+```bash
 docker exec itsm-postgres pg_restore \
   -U itsm_user \
   -d itsm_restore_test \
   /tmp/itsm_backup.dump
 ```
 
-### Verify restored data
+Check that the tables were restored:
 
-List the restored tables:
-
-``` bash
+```bash
 docker exec itsm-postgres psql \
   -U itsm_user \
   -d itsm_restore_test \
   -c "\dt"
 ```
 
-Display restored ticket records:
+Check the restored ticket records:
 
-``` bash
+```bash
 docker exec itsm-postgres psql \
   -U itsm_user \
   -d itsm_restore_test \
   -c "SELECT id, subject, department, priority, status FROM tickets ORDER BY id;"
 ```
 
-Check ticket and technician counts:
+Check the number of tickets and technicians:
 
-``` bash
+```bash
 docker exec itsm-postgres psql \
   -U itsm_user \
   -d itsm_restore_test \
@@ -417,119 +425,87 @@ docker exec itsm-postgres psql \
   -c "SELECT COUNT(*) FROM technicians;"
 ```
 
-The restore test completed successfully during development: four tickets
-and three technicians were restored. The `ticket_assignments` table was
-also restored and contained zero records in the tested backup.
+During this project's restore test, the backup successfully restored **4 tickets and 3 technicians**. The `ticket_assignments` table was also restored and had zero records in that backup.
 
-**Recovery note:** Keep backup files outside the database container as
-well. For production recovery, first preserve the current database state
-and verify the selected backup before planning any replacement of the
-live database.
+> ✅ The restore test used a separate database. The original application database and its data were left in place.
 
-## Useful Docker Commands
+## 🧰 Useful Docker Commands
 
-Check running services:
+| Command | What it does |
+|---|---|
+| `docker compose ps` | Shows the application's containers |
+| `docker compose logs` | Shows service logs |
+| `docker compose logs -f backend` | Follows backend logs |
+| `docker stats --no-stream` | Shows current resource usage once |
+| `docker compose top backend` | Shows processes running in backend containers |
+| `docker compose config -q` | Checks the Compose configuration |
+| `docker compose down` | Stops and removes containers and the Compose network; keeps named volumes |
+| `docker compose up -d` | Starts services in the background |
 
-``` bash
-docker compose ps
-```
+Rebuild and recreate only the backend replicas:
 
-View logs:
-
-``` bash
-docker compose logs
-```
-
-Monitor resource usage:
-
-``` bash
-docker stats --no-stream
-```
-
-Inspect backend processes:
-
-``` bash
-docker compose top backend
-```
-
-Validate the Compose configuration:
-
-``` bash
-docker compose config -q
-```
-
-Rebuild and recreate the backend replicas:
-
-``` bash
+```bash
 docker compose build backend
-docker compose up -d --no-deps --force-recreate --scale backend=2 backend
+
+docker compose up -d \
+  --no-deps \
+  --force-recreate \
+  --scale backend=2 \
+  backend
 ```
 
-Stop application containers without deleting named volumes:
+## 🖼️ Screenshots
 
-``` bash
-docker compose down
-```
+### 1. Application dashboard
+![Application dashboard](screenshots/01-application-ui.png)
 
-## Application Screenshots
+### 2. API response
+![API response](screenshots/02-api-response.png)
 
-### 1. Application Dashboard
+### 3. Docker containers
+![Docker containers](screenshots/03-docker-containers.png)
 
-![IT Support Ticket Management
-Dashboard](screenshots/01-application-ui.png)
+### 4. Nginx load balancing
+![Load balancing test](screenshots/04-load-balancing.png)
 
-### 2. Backend API Response
+### 5. Resource monitoring
+![Docker resource monitoring](screenshots/05-resource-monitoring.png)
 
-![Backend API Health and Ticket
-Response](screenshots/02-api-response.png)
+### 6. Trivy security scan
+![Trivy security scan](screenshots/06-security-scan.png)
 
-### 3. Docker Containers
+### 7. Database backup
+![PostgreSQL database backup](screenshots/07-database-backup.png)
 
-![Docker Compose Containers](screenshots/03-docker-containers.png)
+### 8. Database restore
+![PostgreSQL database restore](screenshots/08-database-restore.png)
 
-### 4. Nginx Load Balancing
 
-![Backend Load Balancing](screenshots/04-load-balancing.png)
+## 🎓 What I Learned
 
-### 5. Resource Monitoring
+By completing this project, I practised:
 
-![Docker Resource Monitoring](screenshots/05-resource-monitoring.png)
+- Building Docker images and running containers.
+- Writing Dockerfiles and using multi-stage builds.
+- Connecting services with Docker Compose networking.
+- Using Nginx as a reverse proxy and load balancer.
+- Running multiple backend replicas.
+- Persisting PostgreSQL data with Docker volumes.
+- Running containers as a non-root user.
+- Scanning images for vulnerabilities with Trivy.
+- Setting CPU and memory limits.
+- Configuring container log rotation.
+- Creating database backups and testing restores.
 
-### 6. Trivy Security Scan
+---
 
-![Trivy Security Scan](screenshots/06-security-scan.png)
+**Project:** IT Support Ticket Management System  
+**Focus:** Docker, Python, PostgreSQL, Nginx, and practical DevOps
 
-### 7. PostgreSQL Database Backup
+## 👨‍💻 Author
 
-![Automated PostgreSQL Backup](screenshots/07-database-backup.png)
+**Mugilshabari**
 
-### 8. PostgreSQL Database Restore
+- GitHub: [@Mugilshabari](https://github.com/Mugilshabari)
+- Repository: [docker-devops-journey](https://github.com/Mugilshabari/docker-devops-journey)
 
-![PostgreSQL Restore Verification](screenshots/08-database-restore.png)
-
-## DevOps Concepts Practiced
-
--   Docker images and containers.
--   Dockerfiles and multi-stage builds.
--   Docker Compose orchestration.
--   Docker bridge networking and service discovery.
--   Nginx reverse proxy and load balancing.
--   Multiple backend replicas.
--   PostgreSQL persistence using named volumes.
--   Container security and non-root execution.
--   Image vulnerability scanning using Trivy.
--   CPU and memory resource limits.
--   Docker logging and log rotation.
--   PostgreSQL backup and restore.
--   Automated backup scripts and retention.
-
-## Project Status
-
-The project demonstrates a multi-container application with a Python
-backend, PostgreSQL database, Nginx reverse proxy, two backend replicas,
-container security hardening, resource limits, log rotation, and a
-tested database backup and recovery workflow.
-
-## Author
-
-DevOps Learning Journey --- Docker Project
