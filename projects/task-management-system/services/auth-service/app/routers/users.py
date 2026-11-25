@@ -14,6 +14,8 @@ from app.models.user import User
 from app.core.security import require_roles
 from app.core.roles import UserRole
 
+from app.schemas.user import UserRoleUpdate
+
 router = APIRouter(
     prefix="/users",
     tags=["Users"]
@@ -65,6 +67,21 @@ def get_my_profile(
     return current_user
 
 
+@router.get("", response_model=list[UserResponse])
+def get_users(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_roles(UserRole.ADMIN)
+    )
+):
+    return (
+        db.query(User)
+        .order_by(User.id)
+        .all()
+    )
+
+
+
 @router.get("/admin-test")
 def admin_test(
     current_user: User = Depends(
@@ -75,4 +92,65 @@ def admin_test(
         "message": "Welcome Admin! Access granted.",
         "user": current_user.full_name,
         "role": current_user.role
+    }
+
+
+
+@router.patch("/{user_id}/role")
+def update_user_role(
+    user_id: int,
+    role_data: UserRoleUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_roles(UserRole.ADMIN)
+    )
+):
+    user = db.query(User).filter(User.id == user_id).first()
+
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found"
+        )
+
+    # Prevent an Admin from removing their own Admin role
+    if (
+        user.id == current_user.id
+        and role_data.role != UserRole.ADMIN
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot remove your own admin role"
+        )
+
+    # Prevent demoting the last remaining Admin
+    if (
+        user.role == UserRole.ADMIN.value
+        and role_data.role != UserRole.ADMIN
+    ):
+        admin_users = (
+            db.query(User)
+            .filter(User.role == UserRole.ADMIN.value)
+            .with_for_update()
+            .all()
+        )
+
+        admin_count = len(admin_users)
+
+        if admin_count <= 1:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Cannot demote the last remaining Admin"
+            )
+
+    user.role = role_data.role.value
+
+    db.commit()
+    db.refresh(user)
+
+    return {
+        "message": "User role updated successfully",
+        "user_id": user.id,
+        "full_name": user.full_name,
+        "role": user.role
     }

@@ -3,21 +3,109 @@ services:
     image: postgres:17
     container_name: tms-postgres
     restart: unless-stopped
-
     env_file:
       - .env
-
     ports:
       - "${POSTGRES_PORT}:5432"
-
     volumes:
       - task_management_postgres_data:/var/lib/postgresql/data
-
+    networks:
+      - tms-network
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
 
+  task-service:
+    build:
+      context: ./services/task-service
+      dockerfile: Dockerfile
+    container_name: tms-task-service
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "8002:8002"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    networks:
+      - tms-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  auth-service:
+    build:
+      context: ./services/auth-service
+      dockerfile: Dockerfile
+    container_name: tms-auth-service
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+    expose:
+      - "8001"
+    networks:
+      - tms-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api-gateway:
+    build:
+      context: ./services/api-gateway
+      dockerfile: Dockerfile
+    container_name: tms-api-gateway
+    restart: unless-stopped
+    env_file:
+      - .env
+    expose:
+      - "8000"
+    networks:
+      - tms-network
+    depends_on:
+      - auth-service
+      - task-service
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: tms-frontend
+    restart: unless-stopped
+    ports:
+      - "8060:80"
+    networks:
+      - tms-network
+    depends_on:
+      - api-gateway
+
+  redis:
+    image: redis:7-alpine
+    container_name: tms-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    networks:
+      - tms-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
 volumes:
   task_management_postgres_data:
+
+networks:
+  tms-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24

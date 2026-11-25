@@ -2,6 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from app.core.roles import UserRole
 
 # Data received when a user registers
 class UserCreate(BaseModel):
@@ -26,3 +27,7 @@ class UserResponse(BaseModel):
 class UserLogin(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
+
+
+class UserRoleUpdate(BaseModel):
+    role: UserRole

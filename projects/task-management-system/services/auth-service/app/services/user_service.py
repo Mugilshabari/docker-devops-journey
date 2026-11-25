@@ -53,7 +53,10 @@ def authenticate_user(email: str, password: str, db: Session):
 
     # Generate JWT access token
     access_token = create_access_token(
-        data={"sub": str(user.id)}
+        data={
+            "sub": str(user.id),
+            "role": user.role
+        }
     )
 
     return {
