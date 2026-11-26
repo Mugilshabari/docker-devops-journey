@@ -8,8 +8,14 @@ const app = express();
 app.use(cors());
 
 
-// Health check
 app.get("/health", (req, res) => {
+    res.json({
+        service: "api-gateway",
+        status: "healthy"
+    });
+});
+
+app.get("/api/health", (req, res) => {
     res.json({
         service: "api-gateway",
         status: "healthy"
