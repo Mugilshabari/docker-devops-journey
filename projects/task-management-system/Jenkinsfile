@@ -1,0 +1,70 @@
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+    }
+
+    environment {
+        PROJECT_NAME = "Task-Management-system"
+    }
+
+    stages {
+
+        stage('checkout') {
+            steps {
+                echo 'checking out source code from github'
+                checkout scm
+            }
+        }
+
+        stage('Verify Project') {
+            steps {
+                dir('projects/task-management-system') {
+                    echo 'verify project structure'
+
+                    sh '''
+                        echo "Current directory"
+                        pwd
+
+                        echo "project files"
+                        ls -la
+
+                        echo "checking Docker compose file:"
+                        test -f docker-compose.yml
+                    '''
+                }
+            }
+        }
+
+
+        stage('build docker images') {
+            steps {
+                dir('projects/task-management-system') {
+                    echo 'Building application Docker images'
+
+                    sh '''
+                        docker compose build
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'CI pipeline completed successfully'
+        }
+
+        failure {
+            echo 'CI pipeline failed, check console output'
+        }
+    }
+
+}
+
+
+
+
+
+
