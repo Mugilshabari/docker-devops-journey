@@ -1,0 +1,101 @@
+
+services:
+
+  postgres:
+    image: postgres:17
+    container_name: tms-postgres
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - task_management_postgres_data:/var/lib/postgresql/data
+    networks:
+      - tms-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  task-service:
+    image: ${ECR_REGISTRY}/tms-task-service:${IMAGE_TAG}
+    container_name: tms-task-service
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    expose:
+      - "8002"
+    networks:
+      - tms-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  auth-service:
+    image: ${ECR_REGISTRY}/tms-auth-service:${IMAGE_TAG}
+    container_name: tms-auth-service
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+    expose:
+      - "8001"
+    networks:
+      - tms-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api-gateway:
+    image: ${ECR_REGISTRY}/tms-api-gateway:${IMAGE_TAG}
+    container_name: tms-api-gateway
+    restart: unless-stopped
+    env_file:
+      - .env
+    expose:
+      - "8000"
+    networks:
+      - tms-network
+    depends_on:
+      - auth-service
+      - task-service
+
+  frontend:
+    image: ${ECR_REGISTRY}/tms-frontend:${IMAGE_TAG}
+    container_name: tms-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    networks:
+      - tms-network
+    depends_on:
+      - api-gateway
+
+  redis:
+    image: redis:7-alpine
+    container_name: tms-redis
+    restart: unless-stopped
+    networks:
+      - tms-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  task_management_postgres_data:
+
+networks:
+  tms-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
