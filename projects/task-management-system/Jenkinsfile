@@ -7,14 +7,13 @@ pipeline {
     }
 
     environment {
-        PROJECT_NAME = "Task-Management-system"
+        PROJECT_NAME = "task-management-system"
         AWS_REGION = "ap-south-1"
         ECR_REGISTRY = "008971672940.dkr.ecr.ap-south-1.amazonaws.com"
     }
 
     stages {
 
-        // Stage 1: Checkout source code
         stage('Checkout') {
             steps {
                 echo 'Checking out source code from GitHub'
@@ -22,22 +21,14 @@ pipeline {
             }
         }
 
-        // Stage 2: Verify project files
         stage('Verify Project') {
             steps {
                 dir('projects/task-management-system') {
-                    echo 'Verifying project structure'
-
                     sh '''
                         set -e
 
-                        echo "Current directory:"
-                        pwd
-
-                        echo "Checking Docker Compose file:"
                         test -f docker-compose.yml
-
-                        echo "Checking Dockerfiles:"
+                        test -f docker-compose.prod.yml
                         test -f services/auth-service/Dockerfile
                         test -f services/api-gateway/Dockerfile
                         test -f services/task-service/Dockerfile
@@ -49,12 +40,9 @@ pipeline {
             }
         }
 
-        // Stage 3: Build Docker images
         stage('Build Docker Images') {
             steps {
                 dir('projects/task-management-system') {
-                    echo 'Building application Docker images'
-
                     sh '''
                         set -e
                         docker compose build
@@ -63,11 +51,9 @@ pipeline {
             }
         }
 
-        // Stage 4: Push Docker images to AWS ECR
         stage('Push Images to AWS ECR') {
             steps {
                 dir('projects/task-management-system') {
-
                     withCredentials([
                         usernamePassword(
                             credentialsId: 'aws-ecr-credentials',
@@ -75,18 +61,12 @@ pipeline {
                             passwordVariable: 'AWS_SECRET_ACCESS_KEY'
                         )
                     ]) {
-
                         sh '''
                             set -e
                             set +x
 
                             export AWS_DEFAULT_REGION="$AWS_REGION"
-
                             IMAGE_TAG="${BUILD_NUMBER}"
-
-                            echo "Using Docker image tag: $IMAGE_TAG"
-
-                            echo "Logging in to AWS ECR..."
 
                             aws ecr get-login-password \
                                 --region "$AWS_REGION" |
@@ -94,41 +74,82 @@ pipeline {
                                 --username AWS \
                                 --password-stdin "$ECR_REGISTRY"
 
-                            echo "Pushing Frontend image..."
+                            for SERVICE in frontend api-gateway auth-service task-service
+                            do
+                                case "$SERVICE" in
+                                    frontend) REPO="tms-frontend" ;;
+                                    api-gateway) REPO="tms-api-gateway" ;;
+                                    auth-service) REPO="tms-auth-service" ;;
+                                    task-service) REPO="tms-task-service" ;;
+                                esac
 
-                            docker tag task-management-system-frontend \
-                                "$ECR_REGISTRY/tms-frontend:$IMAGE_TAG"
+                                docker tag \
+                                    "task-management-system-$SERVICE" \
+                                    "$ECR_REGISTRY/$REPO:$IMAGE_TAG"
 
-                            docker push \
-                                "$ECR_REGISTRY/tms-frontend:$IMAGE_TAG"
+                                docker push "$ECR_REGISTRY/$REPO:$IMAGE_TAG"
+                            done
 
-                            echo "Pushing API Gateway image..."
-
-                            docker tag task-management-system-api-gateway \
-                                "$ECR_REGISTRY/tms-api-gateway:$IMAGE_TAG"
-
-                            docker push \
-                                "$ECR_REGISTRY/tms-api-gateway:$IMAGE_TAG"
-
-                            echo "Pushing Auth Service image..."
-
-                            docker tag task-management-system-auth-service \
-                                "$ECR_REGISTRY/tms-auth-service:$IMAGE_TAG"
-
-                            docker push \
-                                "$ECR_REGISTRY/tms-auth-service:$IMAGE_TAG"
-
-                            echo "Pushing Task Service image..."
-
-                            docker tag task-management-system-task-service \
-                                "$ECR_REGISTRY/tms-task-service:$IMAGE_TAG"
-
-                            docker push \
-                                "$ECR_REGISTRY/tms-task-service:$IMAGE_TAG"
-
-                            echo "All application images pushed successfully!"
+                            echo "All images pushed successfully!"
                         '''
                     }
+                }
+            }
+        }
+
+        stage('Deploy to EC2') {
+            agent {
+                label 'ec2-deploy'
+            }
+
+            steps {
+                dir('projects/task-management-system') {
+                    sh '''
+                        set -e
+
+                        IMAGE_TAG="${BUILD_NUMBER}"
+                        export IMAGE_TAG
+
+                        APP_DIR="/home/ubuntu/docker-devops-journey/projects/task-management-system"
+
+                        cp "$WORKSPACE/projects/task-management-system/docker-compose.prod.yml" \
+                        "$APP_DIR/docker-compose.prod.yml"
+
+                        echo "Deploying build: $IMAGE_TAG"
+
+                        # Authenticate using EC2 IAM role
+                        aws ecr get-login-password \
+                            --region "$AWS_REGION" |
+                        docker login \
+                            --username AWS \
+                            --password-stdin "$ECR_REGISTRY"
+
+                        # Confirm existing production files
+                        test -f "$APP_DIR/.env"
+                        test -f docker-compose.prod.yml
+
+                        cd "$APP_DIR"
+
+                        # Pull only application images
+                        docker compose \
+                            -p task-management-system \
+                            -f docker-compose.prod.yml \
+                            pull frontend api-gateway auth-service task-service
+
+                        # Update only application services
+                        docker compose \
+                            -p task-management-system \
+                            -f docker-compose.prod.yml \
+                            up -d --no-deps \
+                            frontend api-gateway auth-service task-service
+
+                        echo "Deployment completed!"
+
+                        docker compose \
+                            -p task-management-system \
+                            -f docker-compose.prod.yml \
+                            ps
+                    '''
                 }
             }
         }
@@ -136,7 +157,7 @@ pipeline {
 
     post {
         success {
-            echo 'CI pipeline completed successfully!'
+            echo 'CI/CD pipeline completed successfully!'
         }
 
         failure {
